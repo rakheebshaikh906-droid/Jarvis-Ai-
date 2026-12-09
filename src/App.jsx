@@ -750,17 +750,95 @@ function App() {
       ]);
 
       return;
-    } else if (cmd === "open youtube" ||
+    } else if (
+      cmd.includes("open youtube") &&
+      /\b(search|find)\b/i.test(cmd)
+    ) {
+      const match = cmd.match(
+        /\b(?:search|find)\s+(.+?)(?:\s+on\s+youtube)?$/i
+      );
+
+      const query = match?.[1]?.trim();
+
+      if (query) {
+        const url =
+          `https://www.youtube.com/results?search_query=${encodeURIComponent(query)}`;
+
+        window.open(url, "_blank");
+        speak(`Searching ${query} on YouTube`);
+
+        addJarvisMessage(`Searching ${query} on YouTube`);
+      } else {
+        window.open("https://www.youtube.com", "_blank");
+      }
+
+      return;
+    }
+
+    else if (cmd === "open youtube" ||
       cmd === "open youtube.") {
       speak("Open YouTube");
       window.open("https://www.youtube.com", "_blank");
-    } else if (cmd.includes("open google")) {
+    } // OPEN GOOGLE AND SEARCH
+    else if (
+      cmd.includes("open google") &&
+      /\b(search|find)\b/i.test(cmd)
+    ) {
+      const match = cmd.match(
+        /\b(?:search|find)\s+(.+?)(?:\s+on\s+google)?$/i
+      );
+
+      const query = match?.[1]?.trim();
+
+      if (query) {
+        const url = `https://www.google.com/search?q=${encodeURIComponent(query)}`;
+
+        window.open(url, "_blank");
+
+        speak(`Searching ${query} on Google`);
+        addJarvisMessage(`Searching ${query} on Google`);
+      } else {
+        window.open("https://www.google.com", "_blank");
+      }
+
+      return;
+    }
+    else if (cmd.includes("open google")) {
       speak("Open Google");
       window.open("https://www.google.com", "_blank");
     } else if (cmd.includes("open github")) {
       speak("Open GitHub");
       window.open("https://github.com", "_blank");
-    } else if (cmd.includes("open leetcode")) {
+    }
+    // leetcode problem open 
+    else if (/\b(leetcode|leet code|lead code)\b/i.test(cmd)) {
+
+      const match = cmd.match(
+        /\b(?:problem|question|number|no)\s*(?:number|no)?\s*(\d+)\b/i
+      );
+
+      const problemNumber = match?.[1];
+
+      if (problemNumber) {
+
+        const url = `https://lcid.cc/${problemNumber}`;
+
+        window.open(url, "_blank");
+
+        speak(`Opening LeetCode problem ${problemNumber}`);
+        addJarvisMessage(`Opening LeetCode problem ${problemNumber}`);
+
+      } else {
+
+        window.open("https://leetcode.com/", "_blank");
+
+        speak("Opening LeetCode");
+        addJarvisMessage("Opening LeetCode");
+      }
+
+      return;
+    }
+    else if (cmd.includes("open leetcode")) {
       speak("Open LeetCode");
       window.open("https://leetcode.com/u/rakheebshaikh906/", "_blank");
     } else if (cmd.includes("linkdin")) {
