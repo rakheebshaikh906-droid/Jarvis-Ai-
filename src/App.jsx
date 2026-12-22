@@ -775,10 +775,16 @@ function App() {
       return;
     }
 
-    else if (cmd === "open youtube" ||
-      cmd === "open youtube.") {
-      speak("Open YouTube");
-      window.open("https://www.youtube.com", "_blank");
+    else if (
+      /\byoutube\b/i.test(cmd) &&
+      /\b(open|kholo|khol|launch|start)\b/i.test(cmd)
+    ) {
+      window.open("https://www.youtube.com/", "_blank");
+
+      speak("Opening YouTube");
+      addJarvisMessage("Opening YouTube");
+
+      return;
     } // OPEN GOOGLE AND SEARCH
     else if (
       cmd.includes("open google") &&
@@ -803,9 +809,16 @@ function App() {
 
       return;
     }
-    else if (cmd.includes("open google")) {
-      speak("Open Google");
-      window.open("https://www.google.com", "_blank");
+    else if (
+      /\bgoogle\b/i.test(cmd) &&
+      /\b(open|kholo|khol|launch|start)\b/i.test(cmd)
+    ) {
+      window.open("https://www.google.com/", "_blank");
+
+      speak("Opening Google");
+      addJarvisMessage("Opening Google");
+
+      return;
     } else if (cmd.includes("open github")) {
       speak("Open GitHub");
       window.open("https://github.com", "_blank");
