@@ -29,236 +29,50 @@ import { saveNote, getNotes, deleteNote } from "./agents/notesAgent";
 import { handleNotesCommand } from "./agents/notesAgent";
 import { handlePhoneCommand } from "./agents/phoneAgent";
 
+//new start----------------
+import {
+  needsWebSearch,
+  normalizeCommand,
+  isProjectOpenCommand
+} from "./utils/commandParser";
+import { useSystemMonitor } from "./hooks/useSystemMonitor";
+import { useVoiceRecognition } from "./hooks/useVoiceRecognition";
+import { useChatMessages } from "./hooks/useChatMessages";
+import {
+  parseProjectStructure,
+  detectOpenIntent,
+  detectApp,
+} from "./utils/projectCommandParser";
+import { useCurrentProject } from "./hooks/useCurrentProject";
+import { usePendingCall } from "./hooks/usePendingCall";
+import { useChatScroll } from "./hooks/useChatScroll";
+
 function App() {
+  const { clock, ramInfo, diskInfo } = useSystemMonitor();
   const [command, setCommand] = useState("");
   const [input, setInput] = useState("");
-  const [messages, setMessages] = useState([
-    {
-      id: "welcome",
-      sender: "jarvis",
-      text: "Hello Rakheeb! I am Jarvis. How can I help you today?",
-    },
-  ]);
   const chatRef = useRef(null);
   const [loading, setLoading] = useState(false);
-  const [isListening, setIsListening] = useState(false);
   const [activeNav, setActiveNav] = useState("home");
-  const [clock, setClock] = useState(
-    new Date().toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", hour12: false })
-  );
-  const [ramInfo, setRamInfo] = useState(null);
-  const [diskInfo, setDiskInfo] = useState(null);
-  const pendingCallRef = useRef(null);
-  const [pendingCall, setPendingCall] = useState(null);
-  const [currentProject, setCurrentProject] = useState(null);
-
-  useEffect(() => {
-
-    const loadCurrentProject = async () => {
-
-      try {
-
-        const project =
-          await window.electronAPI?.getCurrentProject();
-
-        if (project) {
-
-          setCurrentProject(project);
-
-          console.log(
-            "CURRENT PROJECT LOADED:",
-            project
-          );
-        }
-
-      } catch (error) {
-
-        console.error(
-          "Failed to load current project:",
-          error
-        );
-      }
-    };
-
-    loadCurrentProject();
-
-  }, []);
+  const {
+    messages,
+    setMessages,
+    speak,
+    addJarvisMessage,
+    addRichMessage,
+    addWeatherMessage,
+    downloadChat,
+  } = useChatMessages();
+  const { currentProject, setCurrentProject } = useCurrentProject();
+  const {
+    pendingCall,
+    pendingCallRef,
+    setPendingCall,
+    setPendingCallSafe,
+  } = usePendingCall();
+  useChatScroll(chatRef, messages, loading);
 
 
-  function setPendingCallSafe(value) {
-    pendingCallRef.current = value;
-    setPendingCall(value);
-  }
-  // live clock, matches the screenshot's "local time" stat
-  useEffect(() => {
-    const t = setInterval(() => {
-      setClock(new Date().toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", hour12: false }));
-    }, 1000);
-    return () => clearInterval(t);
-  }, []);
-
-  const speak = (text) => {
-    const speech = new SpeechSynthesisUtterance(text);
-    speech.lang = "en-US";
-    window.speechSynthesis.speak(speech);
-  };
-
-  const addJarvisMessage = (text) => {
-    setMessages((prev) => [
-      ...prev,
-      {
-        id: crypto.randomUUID ? crypto.randomUUID() : Date.now() + Math.random(),
-        sender: "jarvis",
-        text,
-      },
-    ]);
-  };
-
-  function addRichMessage(data) {
-    setMessages((prev) => [
-      ...prev,
-      {
-        id: crypto.randomUUID(),
-        sender: "jarvis",
-        type: "rich",
-        ...data,
-      },
-    ]);
-  }
-
-  const addWeatherMessage = (weatherData, city) => {
-    setMessages((prev) => [
-      ...prev,
-      {
-        id: crypto.randomUUID ? crypto.randomUUID() : Date.now() + Math.random(),
-        sender: "jarvis",
-        type: "weather",
-        weatherData,
-        city,
-      },
-    ]);
-  };
-
-  const downloadChat = () => {
-    const chatText = messages
-      .map((msg) => `${msg.sender === "user" ? "user" : "hello jarvis"}: ${msg.text ?? "[weather card]"}`)
-      .join("\n\n");
-
-    const blob = new Blob([chatText], { type: "text/plain" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = "chat.txt";
-    a.click();
-    URL.revokeObjectURL(url);
-  };
-
-  useEffect(() => {
-
-    if (!window.electronAPI?.getRamInfo)
-      return;
-
-    const loadRam = async () => {
-
-      const data =
-        await window.electronAPI.getRamInfo();
-
-      setRamInfo(data);
-    };
-
-    loadRam();
-
-    const interval =
-      setInterval(loadRam, 5000);
-
-    return () => clearInterval(interval);
-
-  }, []);
-  useEffect(() => {
-
-    if (!window.electronAPI?.getDiskInfo)
-      return;
-
-    const loadDisk = async () => {
-
-      const data =
-        await window.electronAPI.getDiskInfo();
-
-
-
-      setDiskInfo(data);
-    };
-
-    loadDisk();
-
-    const interval =
-      setInterval(loadDisk, 5000);
-
-    return () => clearInterval(interval);
-
-    if ("Notification" in window) {
-
-      Notification.requestPermission();
-
-    }
-
-
-
-  }, []);
-
-
-
-  function needsWebSearch(text) {
-    const query = text.toLowerCase();
-
-    const keywords = [
-      "latest",
-      "current",
-      "today",
-      "news",
-      "live",
-      "price",
-      "score",
-      "winner",
-      "won",
-      "president",
-      "prime minister",
-      "election",
-      "stock",
-      "bitcoin",
-      "gold",
-      "ipl",
-      "world cup",
-      "yesterday",
-      "this week",
-      "2024",
-      "2025",
-      "2026",
-      "2027",
-      "2028",
-      "2029"
-
-    ];
-
-    return keywords.some((word) => query.includes(word));
-  }
-  const normalizeCommand = (text) => {
-    return text
-      .toLowerCase()
-      .replace(/[.,!?]/g, " ")
-      .replace(/\s+/g, " ")
-      .trim();
-  };
-  const isProjectOpenCommand = (cmd) => {
-    return (
-      cmd.includes("open") ||
-      cmd.includes("kholo") ||
-      cmd.includes("khol") ||
-      cmd.includes("chalu karo") ||
-      cmd.includes("chalu") ||
-      cmd.includes("open karo")
-    );
-  };
   const isCreateCommand = (cmd) => {
     return (
       cmd.includes("create") ||
@@ -266,155 +80,6 @@ function App() {
       cmd.includes("bana") ||
       cmd.includes("banado")
     );
-  };
-  const parseProjectStructure = (cmd) => {
-
-    const folders = ["src"];
-    const files = ["src/scb.js"];
-
-    // "with components and pages folders"
-    const folderMatch = cmd.match(
-      /(?:with|and)\s+(.+?)\s+folders?/i
-    );
-
-    if (folderMatch) {
-
-      const folderText = folderMatch[1];
-
-      const detectedFolders = folderText
-        .split(/\s+and\s+|\s*,\s*/)
-        .map(folder => folder.trim())
-        .filter(Boolean);
-
-      detectedFolders.forEach(folder => {
-
-        if (
-          !folders.some(
-            existing =>
-              existing.toLowerCase() === folder.toLowerCase()
-          )
-        ) {
-          folders.push(folder);
-        }
-
-      });
-    }
-
-    // File extensions that we support
-    const fileRegex =
-      /\b[\w.-]+\.(js|jsx|ts|tsx|java|py|html|css|json)\b/gi;
-
-    const detectedFiles = cmd.match(fileRegex) || [];
-
-    detectedFiles.forEach(file => {
-
-      const cleanFile = file.trim();
-
-      if (
-        !files.some(
-          existing =>
-            existing.toLowerCase() === cleanFile.toLowerCase()
-        )
-      ) {
-        files.push(cleanFile);
-      }
-
-    });
-
-    return {
-      folders,
-      files
-    };
-  };
-
-
-  const detectOpenIntent = (cmd) => {
-
-    const openWords = [
-      "open",
-      "start",
-      "launch",
-      "run",
-      "show",
-      "execute"
-    ];
-
-    const hasOpenIntent = openWords.some(word =>
-      cmd.includes(word)
-    );
-
-    // Hindi / Hinglish
-    const hindiOpenWords = [
-      "kholo",
-      "khol",
-      "chalu karo",
-      "start karo",
-      "open karo"
-    ];
-
-    const hasHindiIntent = hindiOpenWords.some(word =>
-      cmd.includes(word)
-    );
-
-    return hasOpenIntent || hasHindiIntent;
-  };
-
-
-  const detectApp = (cmd) => {
-
-    const apps = {
-
-      calculator: [
-        "calculator",
-        "calculater",
-        "calculate",
-        "calci"
-      ],
-
-      notepad: [
-        "notepad",
-        "note pad",
-        "notes"
-      ],
-
-      vscode: [
-        "vscode",
-        "vs code",
-        "visual studio code",
-        "visual code"
-      ],
-
-      chrome: [
-        "chrome",
-        "google chrome"
-      ],
-
-      explorer: [
-        "file explorer",
-        "file system",
-        "windows explorer",
-        "file manager",
-        "files"
-      ],
-
-      spotify: [
-        "spotify"
-      ]
-    };
-
-
-    for (const [app, aliases] of Object.entries(apps)) {
-
-      if (
-        aliases.some(alias =>
-          cmd.includes(alias)
-        )
-      ) {
-        return app;
-      }
-    }
-
-    return null;
   };
 
   const handleCommand = async (text) => {
@@ -1488,180 +1153,11 @@ function App() {
       }
     }
   };
-
-  const startListening = () => {
-    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-
-    if (!SpeechRecognition) {
-      alert("Speech Recognition is not supported in this browser.");
-      return;
-    }
-
-    const recognition = new SpeechRecognition();
-    recognition.lang = "en-US";
-    recognition.interimResults = false;
-    recognition.maxAlternatives = 1;
-
-    recognition.onstart = () => {
-      setIsListening(true);
-      console.log("Listening...");
-    };
-
-    recognition.onend = () => {
-      setIsListening(false);
-      console.log("Recognition Ended");
-    };
-
-    recognition.onresult = (event) => {
-      const text = event.results[0][0].transcript.toLowerCase();
-      console.log("Recognized:", text);
-      handleCommand(text);
-    };
-
-    recognition.onerror = (event) => {
-      setIsListening(false);
-      console.log("Error:", event.error);
-      alert(`Error: ${event.error}`);
-    };
-
-    recognition.start();
-  };
-
-  useEffect(() => {
-    const handleBrowserMic = (event) => {
-
-      if (event.data?.source !== "jarvis-extension") {
-        return;
-      }
-
-      if (event.data?.type === "START_BROWSER_MIC") {
-        console.log("JARVIS → BROWSER MIC START");
-        startListening();
-      }
-    };
-
-    window.addEventListener("message", handleBrowserMic);
-
-    return () => {
-      window.removeEventListener("message", handleBrowserMic);
-    };
-  }, []);
-
-  const startElectronRecording = async () => {
-    try {
-      console.log("Starting Electron microphone recording...");
-
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const mediaRecorder = new MediaRecorder(stream);
-      const audioChunks = [];
-
-      // --- silence detection setup ---
-      const audioCtx = new AudioContext();
-      const source = audioCtx.createMediaStreamSource(stream);
-      const analyser = audioCtx.createAnalyser();
-      analyser.fftSize = 512;
-      source.connect(analyser);
-      const dataArray = new Uint8Array(analyser.frequencyBinCount);
-
-      const SILENCE_THRESHOLD = 12;   // tune if it cuts off too early/late
-      const SILENCE_DURATION_MS = 1200; // stop after this much continuous silence
-      const MAX_RECORDING_MS = 8000;    // hard safety cap
-
-      let silenceStart = null;
-      let stopped = false;
-      let silenceCheckInterval;
-
-      const stopRecording = () => {
-        if (stopped) return;
-        stopped = true;
-        clearInterval(silenceCheckInterval);
-        audioCtx.close();
-        if (mediaRecorder.state === "recording") mediaRecorder.stop();
-      };
-
-      mediaRecorder.ondataavailable = (event) => {
-        if (event.data.size > 0) audioChunks.push(event.data);
-      };
-
-      mediaRecorder.onstart = () => {
-        console.log("RECORDING STARTED");
-        setIsListening(true);
-
-        silenceCheckInterval = setInterval(() => {
-          analyser.getByteTimeDomainData(dataArray);
-          let sumSquares = 0;
-          for (let i = 0; i < dataArray.length; i++) {
-            const v = dataArray[i] - 128;
-            sumSquares += v * v;
-          }
-          const rms = Math.sqrt(sumSquares / dataArray.length);
-
-          if (rms < SILENCE_THRESHOLD) {
-            if (silenceStart === null) silenceStart = Date.now();
-            else if (Date.now() - silenceStart > SILENCE_DURATION_MS) {
-              stopRecording();
-            }
-          } else {
-            silenceStart = null;
-          }
-        }, 100);
-
-        setTimeout(stopRecording, MAX_RECORDING_MS); // safety cap
-      };
-
-      mediaRecorder.onstop = async () => {
-        console.log("RECORDING STOPPED");
-
-        const audioBlob = new Blob(audioChunks, {
-          type: mediaRecorder.mimeType || "audio/webm",
-        });
-
-        const arrayBuffer = await audioBlob.arrayBuffer();
-
-        const result = await window.electronAPI.sendAudioForTranscription(
-          arrayBuffer,
-          audioBlob.type
-        );
-
-        console.log("ELECTRON AUDIO RESULT:", result);
-
-        if (result.success && result.transcript) {
-          const transcript = result.transcript.toLowerCase().trim();
-          console.log("VOICE COMMAND:", transcript);
-          await handleCommand(transcript);
-        }
-
-        setIsListening(false);
-        stream.getTracks().forEach((track) => track.stop());
-
-      };
-
-      mediaRecorder.start();
-    } catch (error) {
-      console.error("MIC RECORDING ERROR:", error);
-      setIsListening(false);
-    }
-  };
-  useEffect(() => {
-    console.log("GLOBAL MIC LISTENER LOADED");
-    if (!window.electronAPI) return;
-
-    window.electronAPI.onStartBrowserMic(() => {
-      console.log("GLOBAL SHORTCUT → BROWSER MIC");
-      startListening();
-    });
-
-    window.electronAPI.onStartElectronMic(() => {
-      console.log("GLOBAL SHORTCUT → ELECTRON MIC");
-      startElectronRecording();
-    });
-  }, []);
-  useEffect(() => {
-    chatRef.current?.scrollTo({
-      top: chatRef.current.scrollHeight,
-      behavior: "smooth",
-    });
-  }, [messages, loading]);
+  const {
+    isListening,
+    startListening,
+    startElectronRecording,
+  } = useVoiceRecognition(handleCommand);
 
   const handleSend = useCallback(() => {
     if (!input.trim()) return;
@@ -1739,5 +1235,3 @@ function App() {
 }
 
 export default App;
-
-
